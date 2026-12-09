@@ -2,8 +2,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Topbar } from "@/components/layout/Topbar";
 import { useAuth, type OrganizationRole } from "@/context/AuthContext";
 import {
+  addOrganizationMember,
   getOrganizationDirectory,
-  inviteOrganizationMember,
   type OrganizationDirectoryMember,
 } from "@/lib/organization-service";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,12 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, MailPlus, RefreshCw, Users } from "lucide-react";
+import { Loader2, UserPlus, RefreshCw, Users } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
-type InviteRole = Exclude<OrganizationRole, "org_admin">;
+type MemberRole = Exclude<OrganizationRole, "org_admin">;
 
-const roleLabels: Record<InviteRole, string> = {
+const roleLabels: Record<MemberRole, string> = {
   hr_admin: "HR Admin",
   manager: "Manager",
   supervisor: "Supervisor",
@@ -30,11 +30,11 @@ const Admin = () => {
   const organizationId = activeMembership?.organization_id;
   const [members, setMembers] = useState<OrganizationDirectoryMember[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<InviteRole>("field_employee");
+  const [role, setRole] = useState<MemberRole>("field_employee");
 
   const loadMembers = useCallback(async (quiet = false) => {
     if (!organizationId) {
@@ -62,20 +62,20 @@ const Admin = () => {
     void loadMembers();
   }, [loadMembers]);
 
-  async function handleInvite(event: FormEvent<HTMLFormElement>) {
+  async function handleAddEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!organizationId) return;
-    setSending(true);
+    setAdding(true);
     try {
-      await inviteOrganizationMember({
+      await addOrganizationMember({
         organizationId,
         email,
         role,
         displayName,
       });
       toast({
-        title: "Invitation sent",
-        description: `An invitation has been sent to ${email.trim()}.`,
+        title: "Employee added",
+        description: `${email.trim()} has been added to the organisation. No email was sent.`,
       });
       setDisplayName("");
       setEmail("");
@@ -83,12 +83,12 @@ const Admin = () => {
       await loadMembers(true);
     } catch (error) {
       toast({
-        title: "Invitation failed",
+        title: "Unable to add employee",
         description: error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       });
     } finally {
-      setSending(false);
+      setAdding(false);
     }
   }
 
@@ -98,24 +98,26 @@ const Admin = () => {
       <div className="mx-auto max-w-6xl space-y-6 p-4 lg:p-8">
         <section className="rounded-xl border border-border bg-card p-5 shadow-card">
           <div className="mb-4 flex items-center gap-2">
-            <MailPlus className="size-5 text-primary" />
+            <UserPlus className="size-5 text-primary" />
             <div>
-              <h2 className="font-display text-lg font-semibold">Invite a team member</h2>
-              <p className="text-xs text-muted-foreground">They will receive an email invitation to join this organization.</p>
+              <h2 className="font-display text-lg font-semibold">Add a registered employee</h2>
+              <p className="text-xs text-muted-foreground">
+                The employee must create a FieldBuddy account and verify their work email first. Adding them here grants organisation access and sends no email.
+              </p>
             </div>
           </div>
-          <form onSubmit={handleInvite} className="grid gap-4 md:grid-cols-2">
+          <form onSubmit={handleAddEmployee} className="grid gap-4 md:grid-cols-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="invite-name">Full name (optional)</Label>
-              <Input id="invite-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Employee name" maxLength={120} />
+              <Label htmlFor="member-name">Full name (optional)</Label>
+              <Input id="member-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Employee name" maxLength={120} />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="invite-email">Work email</Label>
-              <Input id="invite-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" />
+              <Label htmlFor="member-email">Registered work email</Label>
+              <Input id="member-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" />
             </div>
             <div className="grid gap-1.5">
               <Label>Organization role</Label>
-              <Select value={role} onValueChange={(value) => setRole(value as InviteRole)}>
+              <Select value={role} onValueChange={(value) => setRole(value as MemberRole)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(roleLabels).map(([value, label]) => (
@@ -125,14 +127,15 @@ const Admin = () => {
               </Select>
             </div>
             <div className="flex items-end">
-              <Button type="submit" disabled={sending || !organizationId} className="w-full gap-2 md:w-auto">
-                {sending ? <Loader2 className="size-4 animate-spin" /> : <MailPlus className="size-4" />}
-                {sending ? "Sending invitation…" : "Send invitation"}
+              <Button type="submit" disabled={adding || !organizationId} className="w-full gap-2 md:w-auto">
+                {adding ? <Loader2 className="size-4 animate-spin" /> : <UserPlus className="size-4" />}
+                {adding ? "Adding employee…" : "Add employee"}
               </Button>
             </div>
           </form>
           <p className="mt-3 text-xs text-muted-foreground">
-            Organization administrator privileges cannot be granted through this invitation form.
+            This action does not send an invitation or password email. Employees choose their password during registration.
+            Organization administrator privileges cannot be granted through this form.
           </p>
         </section>
 
@@ -169,7 +172,7 @@ const Admin = () => {
                       <div className="font-medium">{member.display_name}</div>
                       {member.employee_id && <div className="text-xs text-muted-foreground">ID: {member.employee_id}</div>}
                     </td>
-                    <td className="px-5 py-3">{roleLabels[member.member_role as InviteRole] ?? "Organization Admin"}</td>
+                    <td className="px-5 py-3">{roleLabels[member.member_role as MemberRole] ?? "Organization Admin"}</td>
                     <td className="px-5 py-3">
                       <Badge variant="outline" className="capitalize">{member.member_status.replace("_", " ")}</Badge>
                     </td>
