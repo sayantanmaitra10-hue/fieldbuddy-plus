@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
@@ -15,12 +15,12 @@ const json = (body: unknown, status = 200) =>
 const allowedRoles = new Set(["hr_admin", "manager", "supervisor", "field_employee"]);
 const perPage = 1000;
 
-async function findUserByEmail(adminClient: any, email: string) {
+async function findUserByEmail(adminClient: any, email: string): Promise<User | null> {
   for (let page = 1; ; page += 1) {
     const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage });
     if (error) throw error;
 
-    const match = data.users.find((user) => user.email?.toLowerCase() === email);
+    const match = data.users.find((user: User) => user.email?.toLowerCase() === email);
     if (match) return match;
     if (data.users.length < perPage) return null;
   }
@@ -83,7 +83,7 @@ Deno.serve(async (request) => {
     return json({ error: "You are not authorized to add employees to this organization." }, 403);
   }
 
-  let employee;
+  let employee: User | null;
   try {
     employee = await findUserByEmail(adminClient, email);
   } catch (error) {
