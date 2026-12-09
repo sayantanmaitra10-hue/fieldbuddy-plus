@@ -102,7 +102,7 @@ const Admin = () => {
             <div>
               <h2 className="font-display text-lg font-semibold">Add a registered employee</h2>
               <p className="text-xs text-muted-foreground">
-                The employee must create a FieldBuddy account and verify their work email first. Adding them here grants organisation access and sends no email.
+                The employee must create a FieldBuddy account first. If their email is not verified yet, access stays pending until they verify it. This action sends no email.
               </p>
             </div>
           </div>
