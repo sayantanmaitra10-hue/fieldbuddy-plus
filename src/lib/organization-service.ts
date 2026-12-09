@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { OrganizationRole } from "@/context/AuthContext";
 
-export interface InviteMemberInput {
+export interface AddMemberInput {
   organizationId: string;
   email: string;
   role: Exclude<OrganizationRole, "org_admin">;
@@ -18,7 +18,7 @@ export interface OrganizationDirectoryMember {
   joined_at: string | null;
 }
 
-export async function inviteOrganizationMember(input: InviteMemberInput) {
+export async function addOrganizationMember(input: AddMemberInput) {
   const { data, error } = await supabase.functions.invoke("invite-member", {
     body: {
       organizationId: input.organizationId,
@@ -32,7 +32,7 @@ export async function inviteOrganizationMember(input: InviteMemberInput) {
     const message = data && typeof data === "object" && "error" in data
       ? String(data.error)
       : error.message;
-    throw new Error(message || "Unable to invite this employee");
+    throw new Error(message || "Unable to add this employee");
   }
 
   if (data?.error) throw new Error(String(data.error));
