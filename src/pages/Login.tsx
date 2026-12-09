@@ -9,12 +9,21 @@ export default function Login() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   if (!loading && user) return <Navigate to="/app" replace />;
+
+  function changeMode(nextMode: "signin" | "signup") {
+    setMode(nextMode);
+    setError("");
+    setNotice("");
+    setPassword("");
+    setConfirmPassword("");
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,9 +35,23 @@ export default function Login() {
         await signIn(email, password);
         navigate((location.state as { from?: string } | null)?.from ?? "/app", { replace: true });
       } else {
+        if (displayName.trim().length < 2) {
+          throw new Error("Enter your full name (at least 2 characters).");
+        }
+        if (password.length < 8) {
+          throw new Error("Use a password with at least 8 characters.");
+        }
+        if (password !== confirmPassword) {
+          throw new Error("The passwords do not match. Please check both fields.");
+        }
+
         await signUp(email, password, displayName);
-        setNotice("Account created. If email confirmation is enabled, verify your email and then sign in. An organization administrator must add you to an organization before you can access the workspace.");
+        setNotice(
+          `Your account has been created. We sent one verification email to ${email.trim()}. Open that email, verify your address, then sign in here with the password you just created. Your organisation administrator must add your registered email before you can access the workspace. Adding you to the organisation will not send another email.`,
+        );
         setMode("signin");
+        setPassword("");
+        setConfirmPassword("");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Authentication failed. Please try again.");
@@ -42,47 +65,106 @@ export default function Login() {
       <section className="w-full max-w-md rounded-2xl border bg-card p-7 shadow-sm">
         <Link to="/" className="text-sm font-semibold text-primary">FieldBuddy Plus</Link>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">
-          {mode === "signin" ? "Sign in to your workspace" : "Create your account"}
+          {mode === "signin" ? "Sign in to your workspace" : "Create your employee account"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Secure access for your field workforce.
+          {mode === "signin"
+            ? "Sign in with the work email and password you registered."
+            : "Register once using your work email. You will create your password now."}
         </p>
+
+        {mode === "signup" && (
+          <p className="mt-4 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
+            Registration sends one email to verify your work email address. You do not need a separate invitation or password-setup email.
+          </p>
+        )}
+
+        {notice && (
+          <p role="status" className="mt-4 rounded-lg bg-muted p-3 text-sm leading-5 text-muted-foreground">
+            {notice}
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
           {mode === "signup" && (
             <label className="block space-y-1.5 text-sm font-medium">
               Full name
-              <input required value={displayName} onChange={(event) => setDisplayName(event.target.value)}
-                autoComplete="name" className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary" />
+              <input
+                required
+                minLength={2}
+                maxLength={120}
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                autoComplete="name"
+                className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary"
+              />
             </label>
           )}
           <label className="block space-y-1.5 text-sm font-medium">
             Work email
-            <input required type="email" value={email} onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email" className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary" />
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="email"
+              className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary"
+            />
           </label>
           <label className="block space-y-1.5 text-sm font-medium">
-            Password
-            <input required type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)}
+            {mode === "signin" ? "Password" : "Create password"}
+            <input
+              required
+              type="password"
+              minLength={8}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
               autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary" />
-            {mode === "signup" && <span className="block text-xs font-normal text-muted-foreground">Use at least 8 characters.</span>}
+              className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary"
+            />
+            {mode === "signup" && (
+              <span className="block text-xs font-normal text-muted-foreground">Use at least 8 characters.</span>
+            )}
           </label>
 
-          {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-          {notice && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{notice}</p>}
+          {mode === "signup" && (
+            <label className="block space-y-1.5 text-sm font-medium">
+              Confirm password
+              <input
+                required
+                type="password"
+                minLength={8}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                autoComplete="new-password"
+                className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary"
+              />
+            </label>
+          )}
 
-          <button disabled={busy} type="submit" className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+          {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+
+          <button
+            disabled={busy}
+            type="submit"
+            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+          >
             {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
-          {mode === "signin" ? "New to FieldBuddy? " : "Already have an account? "}
-          <button type="button" className="font-medium text-primary hover:underline"
-            onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); setNotice(""); }}>
+          {mode === "signin" ? "New employee? " : "Already registered? "}
+          <button
+            type="button"
+            className="font-medium text-primary hover:underline"
+            onClick={() => changeMode(mode === "signin" ? "signup" : "signin")}
+          >
             {mode === "signin" ? "Create an account" : "Sign in"}
           </button>
+        </p>
+        <p className="mt-4 text-center text-xs leading-5 text-muted-foreground">
+          After registering and verifying your email, ask your organisation administrator to add your work email to the team.
         </p>
       </section>
     </main>
