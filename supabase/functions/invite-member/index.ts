@@ -15,7 +15,7 @@ const json = (body: unknown, status = 200) =>
 const allowedRoles = new Set(["hr_admin", "manager", "supervisor", "field_employee"]);
 const perPage = 1000;
 
-async function findUserByEmail(adminClient: ReturnType<typeof createClient>, email: string) {
+async function findUserByEmail(adminClient: any, email: string) {
   for (let page = 1; ; page += 1) {
     const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage });
     if (error) throw error;
