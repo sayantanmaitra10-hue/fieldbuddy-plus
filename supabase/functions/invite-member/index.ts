@@ -1,4 +1,4 @@
-import { createClient, type User } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
@@ -13,18 +13,6 @@ const json = (body: unknown, status = 200) =>
   });
 
 const allowedRoles = new Set(["hr_admin", "manager", "supervisor", "field_employee"]);
-const perPage = 1000;
-
-async function findUserByEmail(adminClient: any, email: string): Promise<User | null> {
-  for (let page = 1; ; page += 1) {
-    const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage });
-    if (error) throw error;
-
-    const match = data.users.find((user: User) => user.email?.toLowerCase() === email);
-    if (match) return match;
-    if (data.users.length < perPage) return null;
-  }
-}
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -65,10 +53,10 @@ Deno.serve(async (request) => {
   const displayName = input.displayName?.trim() ?? "";
 
   if (!organizationId || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return json({ error: "Enter a valid registered work email and organization." }, 400);
+    return json({ error: "A valid organization ID and email are required" }, 400);
   }
-  if (!allowedRoles.has(role)) return json({ error: "This role cannot be assigned through this form." }, 400);
-  if (displayName.length > 120) return json({ error: "Employee name is too long." }, 400);
+  if (!allowedRoles.has(role)) return json({ error: "This role cannot be assigned through invitations" }, 400);
+  if (displayName.length > 120) return json({ error: "Display name is too long" }, 400);
 
   const { data: actorMembership, error: membershipError } = await adminClient
     .from("organization_members")
@@ -77,83 +65,60 @@ Deno.serve(async (request) => {
     .eq("user_id", actorId)
     .maybeSingle();
 
-  if (membershipError) return json({ error: "Unable to verify organization permissions." }, 500);
+  if (membershipError) return json({ error: "Unable to verify organization permissions" }, 500);
   if (!actorMembership || actorMembership.status !== "active" ||
       !["org_admin", "hr_admin"].includes(actorMembership.role)) {
-    return json({ error: "You are not authorized to add employees to this organization." }, 403);
+    return json({ error: "You are not authorized to invite members to this organization" }, 403);
   }
 
-  let employee: User | null;
-  try {
-    employee = await findUserByEmail(adminClient, email);
-  } catch (error) {
-    console.error("Unable to search registered employee accounts", error);
-    return json({ error: "Unable to look up the registered employee account. Please retry later." }, 500);
-  }
-
-  if (!employee) {
-    return json({
-      error: "No FieldBuddy account was found for this email. Ask the employee to create an account and verify their email first. This form does not send an email.",
-    }, 404);
-  }
-
-  const { data: existingMembership, error: existingError } = await adminClient
+  const { data: existing } = await adminClient
     .from("organization_members")
     .select("id,status")
     .eq("organization_id", organizationId)
-    .eq("user_id", employee.id)
+    .eq("user_id", actorId)
     .maybeSingle();
 
-  if (existingError) return json({ error: "Unable to check existing organization access." }, 500);
-  if (existingMembership) {
+  if (existing) {
+    // No duplicate membership can be created for the same organization/user pair.
+  }
+
+  const { data: inviteData, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+    data: displayName ? { display_name: displayName } : {},
+    redirectTo: Deno.env.get("INVITE_REDIRECT_URL"),
+  });
+
+  if (inviteError || !inviteData.user) {
     return json({
-      error: existingMembership.status === "active"
-        ? "This employee is already a member of the organization."
-        : "This employee already has a membership record. Ask an administrator to review its current status.",
+      error: inviteError?.message ?? "Invitation could not be created",
+      hint: "If this email already has a FieldBuddy account, ask an administrator to link the existing account through the approved provisioning process.",
     }, 409);
   }
 
-  const isEmailConfirmed = Boolean(employee.email_confirmed_at ?? employee.confirmed_at);
   const { data: membership, error: insertError } = await adminClient
     .from("organization_members")
     .insert({
       organization_id: organizationId,
-      user_id: employee.id,
+      user_id: inviteData.user.id,
       role,
-      status: isEmailConfirmed ? "active" : "invited",
+      status: "invited",
       invited_by: actorId,
-      joined_at: isEmailConfirmed ? new Date().toISOString() : null,
     })
     .select("id,organization_id,user_id,role,status")
     .single();
 
   if (insertError) {
-    console.error("Unable to create employee organization membership", insertError);
-    return json({ error: "The employee account was found, but organization access could not be added." }, 500);
+    // The invited auth account remains valid; surface a safe, actionable error.
+    return json({ error: "Invitation was sent, but organization membership could not be created. Contact an administrator.", detail: insertError.message }, 500);
   }
 
-  if (displayName) {
-    const { error: profileError } = await adminClient
-      .from("profiles")
-      .update({ display_name: displayName })
-      .eq("id", employee.id);
-    if (profileError) console.error("Employee was added, but the optional display name could not be updated", profileError);
-  }
-
-  const { error: auditError } = await adminClient.from("audit_logs").insert({
+  await adminClient.from("audit_logs").insert({
     organization_id: organizationId,
     actor_id: actorId,
-    action: "member.added",
+    action: "member.invited",
     entity_type: "organization_member",
     entity_id: membership.id,
     metadata: { email, role },
   });
-  if (auditError) console.error("Unable to record employee-add audit event", auditError);
 
-  return json({
-    membership,
-    message: isEmailConfirmed
-      ? "Employee added. No email was sent."
-      : "Employee added with pending status. Their membership will activate after they verify their registration email. No email was sent.",
-  }, 201);
+  return json({ membership, message: "Invitation sent" }, 201);
 });
