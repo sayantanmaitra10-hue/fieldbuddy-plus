@@ -30,7 +30,7 @@ export default function AccessPending() {
       // Membership state is updated by AuthContext. The effect above will
       // navigate to /app if an active membership is returned.
       setMessage(
-        "No active organization membership was found for this account yet. If an administrator has just added you, wait a moment and check again."
+        "No active organization membership was found for this account yet. If an administrator has just added you, check again. No second invitation email is required."
       );
     } catch (cause) {
       setMessage(
@@ -64,7 +64,7 @@ export default function AccessPending() {
         <h1 className="text-xl font-semibold">Your organization access is pending</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           Your account ({user?.email}) is authenticated, but it is not yet linked to an active FieldBuddy organization.
-          Ask your organization administrator to invite or activate your membership.
+          Ask your organisation administrator to add your registered work email to the team. This action does not send another email.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <button
