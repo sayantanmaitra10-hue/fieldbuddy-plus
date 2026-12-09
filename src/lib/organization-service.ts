@@ -19,7 +19,7 @@ export interface OrganizationDirectoryMember {
 }
 
 export async function addOrganizationMember(input: AddMemberInput) {
-  const { data, error } = await supabase.functions.invoke("invite-member", {
+  const { data, error } = await supabase.functions.invoke("add-member", {
     body: {
       organizationId: input.organizationId,
       email: input.email.trim().toLowerCase(),
