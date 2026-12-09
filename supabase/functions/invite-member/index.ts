@@ -64,7 +64,7 @@ Deno.serve(async (request) => {
   const role = input.role ?? "field_employee";
   const displayName = input.displayName?.trim() ?? "";
 
-  if (!organizationId || !email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!organizationId || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return json({ error: "Enter a valid registered work email and organization." }, 400);
   }
   if (!allowedRoles.has(role)) return json({ error: "This role cannot be assigned through this form." }, 400);
