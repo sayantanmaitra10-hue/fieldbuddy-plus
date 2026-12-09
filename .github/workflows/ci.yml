@@ -31,5 +31,6 @@ jobs:
       - name: Type check Supabase Edge Functions
         run: |
           deno check --no-lock supabase/functions/invite-member/index.ts
+          deno check --no-lock supabase/functions/add-member/index.ts
           deno check --no-lock supabase/functions/attendance-event/index.ts
           deno check --no-lock supabase/functions/task-action/index.ts
