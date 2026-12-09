@@ -42,9 +42,6 @@ const ACTIVE_ORG_KEY = "fieldbuddy:active-organization";
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  // Track the authenticated user separately from token refreshes. Supabase can
-  // emit TOKEN_REFRESHED when a background tab becomes active again; that must
-  // not blank the protected workspace for a user whose identity has not changed.
   const authUserIdRef = useRef<string | null>(null);
   const [membershipsLoading, setMembershipsLoading] = useState(false);
   const [memberships, setMemberships] = useState<OrganizationMembership[]>([]);
@@ -99,19 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const nextUserId = nextSession?.user.id ?? null;
       const identityChanged = authUserIdRef.current !== nextUserId;
       authUserIdRef.current = nextUserId;
-
       setSession(nextSession);
 
       if (!nextSession) {
-        // A sign-out must immediately clear tenant membership state.
         setMemberships([]);
         setMembershipsLoading(false);
       } else if (identityChanged) {
-        // Initial session restoration or a genuine account switch requires a
-        // fresh membership lookup. Same-user token refreshes do not.
         setMembershipsLoading(true);
       }
-
       setLoading(false);
     });
 
@@ -144,7 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
-      options: { data: { display_name: displayName.trim() } },
+      options: {
+        data: { display_name: displayName.trim() },
+        emailRedirectTo: `${window.location.origin}/login`,
+      },
     });
     if (error) throw error;
   }, []);
