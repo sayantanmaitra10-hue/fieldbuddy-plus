@@ -47,7 +47,7 @@ export default function Login() {
 
         await signUp(email, password, displayName);
         setNotice(
-          `Your account has been created. We sent one verification email to ${email.trim()}. Open that email, verify your address, then sign in here with the password you just created. Your organisation administrator must add your registered email before you can access the workspace. Adding you to the organisation will not send another email.`,
+          `Your account has been created. We sent one verification email to ${email.trim()}. Open that email and verify your address. FieldBuddy will return you to the app; if you are not already signed in, use the password you just created. Your organisation administrator must add your registered email before you can access the workspace. Adding you to the organisation will not send another email.`,
         );
         setMode("signin");
         setPassword("");
