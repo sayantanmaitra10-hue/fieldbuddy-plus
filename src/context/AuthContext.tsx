@@ -31,6 +31,8 @@ interface AuthContextValue {
   activeMembership: OrganizationMembership | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshMemberships: () => Promise<void>;
   setActiveOrganization: (organizationId: string) => void;
@@ -144,6 +146,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }, []);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      { redirectTo: `${window.location.origin}/set-password?flow=recovery` },
+    );
+    if (error) throw error;
+  }, []);
+
+  const updatePassword = useCallback(async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+  }, []);
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -180,12 +195,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     activeMembership,
     signIn,
     signUp,
+    requestPasswordReset,
+    updatePassword,
     signOut,
     refreshMemberships,
     setActiveOrganization,
   }), [
     session, loading, membershipsLoading, memberships, activeMembership,
-    signIn, signUp, signOut, refreshMemberships, setActiveOrganization,
+    signIn, signUp, requestPasswordReset, updatePassword, signOut, refreshMemberships, setActiveOrganization,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
