@@ -3,10 +3,10 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Login() {
-  const { user, loading, signIn, signUp } = useAuth();
+  const { user, loading, signIn, signUp, requestPasswordReset } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "reset">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -17,7 +17,7 @@ export default function Login() {
 
   if (!loading && user) return <Navigate to="/app" replace />;
 
-  function changeMode(nextMode: "signin" | "signup") {
+  function changeMode(nextMode: "signin" | "signup" | "reset") {
     setMode(nextMode);
     setError("");
     setNotice("");
@@ -31,7 +31,11 @@ export default function Login() {
     setNotice("");
     setBusy(true);
     try {
-      if (mode === "signin") {
+      if (mode === "reset") {
+        await requestPasswordReset(email);
+        setNotice(`If an account exists for ${email.trim()}, a password reset link has been sent. Open the newest email and use the link once to choose a new password.`);
+        setMode("signin");
+      } else if (mode === "signin") {
         await signIn(email, password);
         navigate((location.state as { from?: string } | null)?.from ?? "/app", { replace: true });
       } else {
@@ -65,17 +69,24 @@ export default function Login() {
       <section className="w-full max-w-md rounded-2xl border bg-card p-7 shadow-sm">
         <Link to="/" className="text-sm font-semibold text-primary">FieldBuddy Plus</Link>
         <h1 className="mt-6 text-2xl font-semibold tracking-tight">
-          {mode === "signin" ? "Sign in to your workspace" : "Create your employee account"}
+          {mode === "signin" ? "Sign in to your workspace" : mode === "reset" ? "Reset your password" : "Create your employee account"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {mode === "signin"
             ? "Sign in with the work email and password you registered."
-            : "Register once using your work email. You will create your password now."}
+            : mode === "reset"
+              ? "Enter your registered work email. We'll send one password reset link."
+              : "Register once using your work email. You will create your password now."}
         </p>
 
         {mode === "signup" && (
           <p className="mt-4 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
             Registration sends one email to verify your work email address. You do not need a separate invitation or password-setup email.
+          </p>
+        )}
+        {mode === "reset" && (
+          <p className="mt-4 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
+            To conserve email quota, request a reset only once. The link will return you to a page where you can create a new password.
           </p>
         )}
 
@@ -111,7 +122,7 @@ export default function Login() {
               className="w-full rounded-lg border bg-background px-3 py-2.5 font-normal outline-none focus:ring-2 focus:ring-primary"
             />
           </label>
-          <label className="block space-y-1.5 text-sm font-medium">
+          {mode !== "reset" && <label className="block space-y-1.5 text-sm font-medium">
             {mode === "signin" ? "Password" : "Create password"}
             <input
               required
@@ -125,7 +136,7 @@ export default function Login() {
             {mode === "signup" && (
               <span className="block text-xs font-normal text-muted-foreground">Use at least 8 characters.</span>
             )}
-          </label>
+          </label>}
 
           {mode === "signup" && (
             <label className="block space-y-1.5 text-sm font-medium">
@@ -149,12 +160,19 @@ export default function Login() {
             type="submit"
             className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           >
-            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "reset" ? "Send reset link" : "Create account"}
           </button>
         </form>
 
+        {mode === "signin" && (
+          <p className="mt-4 text-center text-sm">
+            <button type="button" className="font-medium text-primary hover:underline" onClick={() => changeMode("reset")}>
+              Forgot password?
+            </button>
+          </p>
+        )}
         <p className="mt-5 text-center text-sm text-muted-foreground">
-          {mode === "signin" ? "New employee? " : "Already registered? "}
+          {mode === "signin" ? "New employee? " : mode === "reset" ? "Remember your password? " : "Already registered? "}
           <button
             type="button"
             className="font-medium text-primary hover:underline"
