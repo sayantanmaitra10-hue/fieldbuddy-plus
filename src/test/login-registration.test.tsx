@@ -6,6 +6,7 @@ import Login from "@/pages/Login";
 const authMocks = vi.hoisted(() => ({
   signIn: vi.fn(),
   signUp: vi.fn(),
+  requestPasswordReset: vi.fn(),
 }));
 
 vi.mock("@/context/AuthContext", () => ({
@@ -14,6 +15,7 @@ vi.mock("@/context/AuthContext", () => ({
     loading: false,
     signIn: authMocks.signIn,
     signUp: authMocks.signUp,
+    requestPasswordReset: authMocks.requestPasswordReset,
   }),
 }));
 
@@ -29,8 +31,10 @@ describe("employee login and registration", () => {
   beforeEach(() => {
     authMocks.signIn.mockReset();
     authMocks.signUp.mockReset();
+    authMocks.requestPasswordReset.mockReset();
     authMocks.signIn.mockResolvedValue(undefined);
     authMocks.signUp.mockResolvedValue(undefined);
+    authMocks.requestPasswordReset.mockResolvedValue(undefined);
   });
 
   it("shows email and password fields for login", () => {
@@ -81,4 +85,15 @@ describe("employee login and registration", () => {
       "SecurePass123",
     ));
   });
+  it("requests one password reset email for the entered address", async () => {
+    renderLogin();
+    fireEvent.change(screen.getByLabelText("Work email"), { target: { value: "admin@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+    await waitFor(() => expect(authMocks.requestPasswordReset).toHaveBeenCalledTimes(1));
+    expect(authMocks.requestPasswordReset).toHaveBeenCalledWith("admin@example.com");
+    expect(await screen.findByRole("status")).toHaveTextContent("password reset link has been sent");
+  });
+
 });
