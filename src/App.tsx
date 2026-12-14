@@ -26,6 +26,7 @@ import Admin from "./pages/Admin";
 import RemindersAudit from "./pages/RemindersAudit";
 import Login from "./pages/Login";
 import AccessPending from "./pages/AccessPending";
+import SetPassword from "./pages/SetPassword";
 
 const queryClient = new QueryClient();
 
@@ -43,6 +44,7 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/login" element={<Login />} />
+                  <Route path="/set-password" element={<SetPassword />} />
                   <Route path="/access-pending" element={<AccessPending />} />
                   <Route element={<ProtectedRoute><AppShell><Outlet /></AppShell></ProtectedRoute>}>
                     <Route path="/app" element={<FieldToday />} />
